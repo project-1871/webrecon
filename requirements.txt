@@ -1,0 +1,5 @@
+nvdlib
+jinja2
+weasyprint
+requests
+urllib3

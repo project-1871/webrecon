@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRecon Report — {{ results.url }}</title>
+<style>
+  :root {
+    --bg:       #0d1117;
+    --bg2:      #161b22;
+    --bg3:      #21262d;
+    --border:   #30363d;
+    --text:     #c9d1d9;
+    --dim:      #8b949e;
+    --accent:   #58a6ff;
+    --green:    #3fb950;
+    --red:      #f85149;
+    --orange:   #e36209;
+    --yellow:   #e3b341;
+    --purple:   #bc8cff;
+    --c-crit:   #ff4c4c;
+    --c-high:   #ff8c00;
+    --c-med:    #e3b341;
+    --c-low:    #58a6ff;
+    --c-info:   #8b949e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 28px;
+  }
+
+  /* ── Layout ──────────────────────────────────────────────────────── */
+  .page-header {
+    background: linear-gradient(135deg, #161b22, #0d1117);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 24px 28px;
+    margin-bottom: 24px;
+  }
+  .page-header h1 { color: var(--accent); font-size: 26px; margin-bottom: 6px; }
+  .page-header .scan-url {
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    word-break: break-all;
+    margin-bottom: 6px;
+  }
+  .page-header .meta { color: var(--dim); font-size: 13px; }
+  .page-header .meta a { color: var(--accent); }
+
+  /* ── Summary cards ───────────────────────────────────────────────── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .card .num { font-size: 34px; font-weight: 700; line-height: 1.1; }
+  .card .lbl { color: var(--dim); font-size: 12px; margin-top: 4px; text-transform: uppercase; letter-spacing: .05em; }
+  .card-tech   .num { color: var(--accent); }
+  .card-crit   .num { color: var(--c-crit); }
+  .card-high   .num { color: var(--c-high); }
+  .card-med    .num { color: var(--c-med);  }
+  .card-header .num { color: var(--purple); }
+
+  /* ── Sections ────────────────────────────────────────────────────── */
+  section {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+  }
+  section h2 {
+    color: var(--accent);
+    font-size: 17px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  section h2 .section-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px; height: 26px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    font-size: 12px;
+    color: var(--dim);
+    flex-shrink: 0;
+  }
+  section h3 {
+    color: var(--text);
+    font-size: 14px;
+    margin: 18px 0 8px;
+    padding-left: 8px;
+    border-left: 3px solid var(--accent);
+  }
+  .count-pill {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1px 10px;
+    font-size: 12px;
+    color: var(--dim);
+    font-weight: normal;
+    margin-left: auto;
+  }
+
+  /* ── Tables ──────────────────────────────────────────────────────── */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    background: var(--bg3);
+    color: var(--dim);
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: .05em;
+  }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.03); }
+
+  /* ── Severity badges ─────────────────────────────────────────────── */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    white-space: nowrap;
+  }
+  .sev-CRITICAL { background:#3d0f0f; color:var(--c-crit); border:1px solid var(--c-crit); }
+  .sev-HIGH     { background:#3d1f00; color:var(--c-high); border:1px solid var(--c-high); }
+  .sev-MEDIUM   { background:#332900; color:var(--c-med);  border:1px solid var(--c-med);  }
+  .sev-LOW      { background:#0d2240; color:var(--c-low);  border:1px solid var(--c-low);  }
+  .sev-INFO     { background:#1c1c1c; color:var(--c-info); border:1px solid var(--c-info); }
+  .sev-NONE     { background:#1c1c1c; color:var(--c-info); border:1px solid var(--c-info); }
+
+  /* ── Security header check/cross ─────────────────────────────────── */
+  .ok  { color: var(--green); font-weight: 600; }
+  .bad { color: var(--c-crit); font-weight: 600; }
+
+  /* ── Attack vectors ─────────────────────────────────────────────── */
+  .attack-block {
+    background: var(--bg3);
+    border-left: 3px solid var(--c-high);
+    border-radius: 0 6px 6px 0;
+    padding: 12px 16px;
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  .attack-block strong { color: var(--c-high); }
+  .attack-block.info-block { border-left-color: var(--dim); }
+  .attack-block.warn-block { border-left-color: var(--c-med); }
+
+  /* ── Dorks table ────────────────────────────────────────────────── */
+  .dork-cell {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+    background: var(--bg3);
+    padding: 3px 7px;
+    border-radius: 4px;
+    word-break: break-all;
+  }
+
+  /* ── Code / misc ─────────────────────────────────────────────────── */
+  .code {
+    font-family: 'Consolas', 'Courier New', monospace;
+    background: var(--bg3);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 12px;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .dim { color: var(--dim); }
+  .warn { color: var(--yellow); }
+
+  /* ── Footer ─────────────────────────────────────────────────────── */
+  .footer {
+    text-align: center;
+    color: var(--dim);
+    font-size: 12px;
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════ PAGE HEADER -->
+<div class="page-header">
+  <h1>⬡ WebRecon Report</h1>
+  <div class="scan-url">{{ results.url }}</div>
+  <div class="meta">
+    Scan time: {{ results.scan_time }} &nbsp;·&nbsp;
+    Report generated: {{ gen_time }} &nbsp;·&nbsp;
+    HTTP status: {{ results.headers_raw.get('status', '—') }}
+    {% if results.headers_raw.get('final_url') and results.headers_raw.final_url != results.url %}
+      &nbsp;·&nbsp; Redirected → <a href="{{ results.headers_raw.final_url }}">{{ results.headers_raw.final_url }}</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ SUMMARY CARDS -->
+<div class="summary-grid">
+  <div class="card card-tech">
+    <div class="num">{{ results.techs | length }}</div>
+    <div class="lbl">Technologies</div>
+  </div>
+  <div class="card card-crit">
+    <div class="num">{{ critical_c }}</div>
+    <div class="lbl">Critical CVEs</div>
+  </div>
+  <div class="card card-high">
+    <div class="num">{{ high_c }}</div>
+    <div class="lbl">High CVEs</div>
+  </div>
+  <div class="card card-med">
+    <div class="num">{{ medium_c }}</div>
+    <div class="lbl">Medium CVEs</div>
+  </div>
+  <div class="card card-header">
+    <div class="num">{{ missing_h }}</div>
+    <div class="lbl">Missing Headers</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 1: TECH STACK -->
+<section>
+  <h2><span class="section-num">1</span> Technology Stack <span class="count-pill">{{ results.techs | length }}</span></h2>
+  {% if results.techs %}
+  <table>
+    <tr><th>Technology</th><th>Version</th><th>Source</th><th>CVEs Found</th></tr>
+    {% for tech in results.techs %}
+    {% set cve_list = results.cves.get(tech.name, []) %}
+    <tr>
+      <td><strong>{{ tech.name }}</strong></td>
+      <td>
+        {% if tech.version %}
+          <span class="code">{{ tech.version }}</span>
+        {% else %}
+          <span class="dim">—</span>
+        {% endif %}
+      </td>
+      <td><span class="dim">{{ tech.get('source', '') }}</span></td>
+      <td>
+        {% if cve_list and cve_list is iterable %}
+          {% set max_score = namespace(val=0) %}
+          {% for c in cve_list %}
+            {% if c.score and c.score | float > max_score.val %}
+              {% set max_score.val = c.score | float %}
+            {% endif %}
+          {% endfor %}
+          {% set sev = 'INFO' %}
+          {% if max_score.val >= 9.0 %}{% set sev = 'CRITICAL' %}
+          {% elif max_score.val >= 7.0 %}{% set sev = 'HIGH' %}
+          {% elif max_score.val >= 4.0 %}{% set sev = 'MEDIUM' %}
+          {% elif max_score.val > 0 %}{% set sev = 'LOW' %}
+          {% endif %}
+          <span class="badge sev-{{ sev }}">{{ cve_list | length }} CVE{% if cve_list | length != 1 %}s{% endif %} — {{ sev }}</span>
+        {% else %}
+          <span class="dim">—</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="dim">No technologies detected. The site may suppress fingerprinting signals.</p>
+  {% endif %}
+</section>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 2: CVE FINDINGS -->
+<section>
+  <h2><span class="section-num">2</span> CVE Findings <span class="count-pill">{{ total_cves }} total</span></h2>
+
+  {% if results.cves %}
+    {% for tech_name, cves in results.cves.items() %}
+    {% if cves and cves is iterable %}
+    <h3>{{ tech_name }}</h3>
+    <table>
+      <tr><th>CVE ID</th><th>CVSS</th><th>Severity</th><th>Description</th><th>Published</th></tr>
+      {% for cve in cves %}
+      {% set sev = (cve.severity or 'NONE') | upper %}
+      <tr>
+        <td><a href="{{ cve.url }}" target="_blank"><strong>{{ cve.id }}</strong></a></td>
+        <td>
+          {% if cve.score %}<strong>{{ "%.1f" | format(cve.score | float) }}</strong>{% else %}—{% endif %}
+        </td>
+        <td><span class="badge sev-{{ sev }}">{{ sev }}</span></td>
+        <td style="max-width:400px;">{{ cve.description }}</td>
+        <td class="dim" style="white-space:nowrap;">{{ cve.published }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+    {% endfor %}
+  {% else %}
+  <p class="dim">CVE lookup returned no results, or was skipped (nvdlib not installed).</p>
+  {% endif %}
+</section>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 3: SECURITY HEADERS -->
+<section>
+  <h2><span class="section-num">3</span> Security Headers Audit</h2>
+
+  <table>
+    <tr><th>Header</th><th>Status</th><th>Risk Level</th><th>Detail</th><th>Current Value</th></tr>
+    {% for h in results.security_headers.get('checks', []) %}
+    <tr>
+      <td>
+        <span class="code">{{ h.header }}</span><br>
+        <span class="dim" style="font-size:12px;">{{ h.name }}</span>
+      </td>
+      <td>
+        {% if h.present %}
+          <span class="ok">✓ Present</span>
+        {% else %}
+          <span class="bad">✗ Missing</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if not h.present %}
+          <span class="badge sev-{{ h.risk }}">{{ h.risk }}</span>
+        {% else %}
+          <span class="dim">—</span>
+        {% endif %}
+      </td>
+      <td style="font-size:12px;">{{ h.desc }}</td>
+      <td style="font-size:11px; font-family:monospace; max-width:260px; word-break:break-all; color:var(--dim);">
+        {% if h.value %}{{ h.value[:100] }}{% if h.value | length > 100 %}…{% endif %}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if results.security_headers.get('revealing') %}
+  <h3 style="border-left-color: var(--c-high);">⚠ Information Disclosure Headers</h3>
+  <p style="color:var(--dim); font-size:13px; margin-bottom:10px;">
+    These headers reveal internal technology details. Production servers should suppress them.
+  </p>
+  <table>
+    <tr><th>Header</th><th>Value (reveals)</th></tr>
+    {% for r in results.security_headers.revealing %}
+    <tr>
+      <td><span class="code warn">{{ r.header }}</span></td>
+      <td><span class="code">{{ r.value }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</section>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 4: CMS FINDINGS -->
+<section>
+  <h2>
+    <span class="section-num">4</span> CMS-Specific Findings
+    <span class="count-pill">{{ results.cms_findings | length }}</span>
+  </h2>
+
+  {% if results.cms_findings %}
+  <table>
+    <tr><th>Path</th><th>Finding</th><th>Severity</th><th>Status</th><th>Detail</th></tr>
+    {% for f in results.cms_findings %}
+    {% set sev = (f.severity or 'INFO') | upper %}
+    <tr>
+      <td><span class="code">{{ f.path }}</span></td>
+      <td>{{ f.desc }}</td>
+      <td><span class="badge sev-{{ sev }}">{{ sev }}</span></td>
+      <td class="dim">HTTP {{ f.status }}</td>
+      <td style="color:var(--yellow); font-size:12px;">{{ f.get('detail', '') }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="dim">No CMS detected, or no CMS-specific findings on this target.</p>
+  {% endif %}
+</section>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 5: RAW HEADERS -->
+<section>
+  <h2><span class="section-num">5</span> Raw HTTP Response Headers</h2>
+  {% if results.headers_raw.get('headers') %}
+  <table>
+    <tr><th>Header</th><th>Value</th></tr>
+    {% for k, v in results.headers_raw.headers.items() %}
+    <tr>
+      <td style="white-space:nowrap;"><span class="code">{{ k }}</span></td>
+      <td style="word-break:break-all; font-size:12px;">{{ v }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="dim">No headers captured (connection may have failed).</p>
+  {% endif %}
+</section>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 6: ATTACK SURFACE -->
+<section>
+  <h2><span class="section-num">6</span> Attack Surface Summary &amp; Next Steps</h2>
+  <p class="dim" style="margin-bottom:14px;">
+    Based on the detected stack, these are the recommended investigation vectors for authorised testing.
+  </p>
+
+  {% set tech_names_lower = results.techs | map(attribute='name') | map('lower') | list %}
+
+  {% for tech in results.techs %}
+  {% set n = tech.name | lower %}
+  {% set v = (' ' ~ tech.version) if tech.version else '' %}
+
+  {% if 'wordpress' in n %}
+  <div class="attack-block">
+    <strong>WordPress{{ v }}</strong> — Check wp-admin brute-force protection, plugin CVEs (run wpscan),
+    XML-RPC abuse, user enumeration via <span class="code">/wp-json/wp/v2/users</span>. WordPress plugin
+    vulnerabilities account for ~95% of WordPress compromises.<br>
+    <a href="https://www.exploit-db.com/search?q=wordpress" target="_blank">Exploit-DB: WordPress</a> ·
+    <a href="https://wpscan.com/wordpresses" target="_blank">WPScan Vulnerability DB</a>
+  </div>
+  {% endif %}
+
+  {% if 'drupal' in n %}
+  <div class="attack-block">
+    <strong>Drupal{{ v }}</strong> — Research Drupalgeddon (CVE-2018-7600, CVSS 9.8) and Drupalgeddon2
+    (CVE-2018-7602). Check <span class="code">/CHANGELOG.txt</span> for version disclosure.<br>
+    <a href="https://www.exploit-db.com/search?q=drupal" target="_blank">Exploit-DB: Drupal</a>
+  </div>
+  {% endif %}
+
+  {% if 'joomla' in n %}
+  <div class="attack-block">
+    <strong>Joomla{{ v }}</strong> — Check <span class="code">/administrator/</span> panel, extension
+    vulnerabilities, SQLi history. Joomla has extensive plugin/component CVE history.<br>
+    <a href="https://www.exploit-db.com/search?q=joomla" target="_blank">Exploit-DB: Joomla</a>
+  </div>
+  {% endif %}
+
+  {% if 'apache' in n or 'httpserver' in n %}
+  <div class="attack-block">
+    <strong>Apache HTTP Server{{ v }}</strong> — Check path traversal (CVE-2021-41773 in 2.4.49),
+    <span class="code">/server-status</span> info disclosure, misconfigured directory listing.
+    Version matters enormously — look up exact version in NVD.<br>
+    <a href="https://www.exploit-db.com/search?q=apache+http" target="_blank">Exploit-DB: Apache</a>
+  </div>
+  {% endif %}
+
+  {% if 'nginx' in n %}
+  <div class="attack-block">
+    <strong>Nginx{{ v }}</strong> — Check for alias traversal (off-by-slash), exposed
+    <span class="code">/nginx-status</span>, misconfigured proxy headers revealing internal IPs.
+  </div>
+  {% endif %}
+
+  {% if 'iis' in n %}
+  <div class="attack-block">
+    <strong>IIS{{ v }}</strong> — Check WebDAV (PUT/DELETE enabled?), NTLM auth exposure,
+    <span class="code">/trace.axd</span>, ASP.NET debug endpoints.
+  </div>
+  {% endif %}
+
+  {% if 'jquery' in n %}
+  <div class="attack-block">
+    <strong>jQuery{{ v }}</strong> — jQuery &lt; 3.5.0 vulnerable to XSS and prototype pollution.
+    jQuery &lt; 1.6.3 vulnerable to XSS via location.hash.<br>
+    <a href="https://www.exploit-db.com/search?q=jquery" target="_blank">Exploit-DB: jQuery</a>
+  </div>
+  {% endif %}
+
+  {% if 'php' in n %}
+  <div class="attack-block">
+    <strong>PHP{{ v }}</strong> — Check if end-of-life at
+    <a href="https://www.php.net/supported-versions.php" target="_blank">php.net/supported-versions</a>.
+    Research type-juggling bugs, deserialization, LFI/RFI patterns for detected version.
+  </div>
+  {% endif %}
+
+  {% if 'cloudflare' in n %}
+  <div class="attack-block warn-block">
+    <strong>Cloudflare WAF Detected</strong> — Origin IP is hidden behind Cloudflare. The WAF may
+    filter test payloads. Check SecurityTrails / historical DNS for real IP. Test WAF bypass techniques
+    if authorised (chunked encoding, case variation, Unicode normalization).
+  </div>
+  {% endif %}
+
+  {% if 'asp.net' in n or 'iis' in n %}
+  <div class="attack-block">
+    <strong>ASP.NET / IIS Stack</strong> — Look for ViewState tampering (if MAC validation disabled),
+    <span class="code">elmah.axd</span> error logging exposure,
+    <span class="code">web.config</span> access attempts.
+  </div>
+  {% endif %}
+
+  {% endfor %}
+
+  {% if missing_h > 0 %}
+  <div class="attack-block warn-block">
+    <strong>Missing Security Headers ({{ missing_h }})</strong> — Missing CSP = XSS is unrestricted.
+    Missing X-Frame-Options = clickjacking viable. These are real, reportable findings on their own
+    in a security audit — include them in any deliverable.
+  </div>
+  {% endif %}
+
+  <div class="attack-block info-block" style="margin-top:14px;">
+    <strong>Recommended Next Tools</strong><br>
+    <span class="code">whatweb -a 4 {{ results.url }}</span> — deeper aggression scan<br>
+    <span class="code">nikto -h {{ results.url }}</span> — web server vulnerability scan (Lesson 16)<br>
+    <span class="code">gobuster dir -u {{ results.url }} -w /usr/share/wordlists/dirb/common.txt</span> — directory brute-force (Lesson 17)<br>
+    Shodan: <a href="https://www.shodan.io/search?query={{ target_host }}" target="_blank">shodan.io — {{ target_host }}</a>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 7: GOOGLE DORKS -->
+<section>
+  <h2><span class="section-num">7</span> Google Dorks <span class="count-pill">{{ dorks | length }}</span></h2>
+  <p class="dim" style="margin-bottom:12px;">
+    Paste these into Google to find indexed sensitive files and paths. Click to open in Google.
+  </p>
+  <table>
+    <tr><th>What it finds</th><th>Dork</th><th>Search</th></tr>
+    {% for d in dorks %}
+    <tr>
+      <td>{{ d.desc }}</td>
+      <td><span class="dork-cell">{{ d.dork }}</span></td>
+      <td><a href="https://www.google.com/search?q={{ d.dork | urlencode }}" target="_blank">Search ↗</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════ SECTION 8: EXPLOIT REFERENCES -->
+<section>
+  <h2><span class="section-num">8</span> Reference Databases</h2>
+  <table>
+    <tr><th>Database</th><th>Use</th><th>Link</th></tr>
+    <tr>
+      <td><strong>NVD — National Vulnerability Database</strong></td>
+      <td>Official CVE details, CVSS scores, affected versions</td>
+      <td><a href="https://nvd.nist.gov/vuln/search" target="_blank">nvd.nist.gov ↗</a></td>
+    </tr>
+    <tr>
+      <td><strong>Exploit-DB</strong></td>
+      <td>Public exploits and PoC code by product name</td>
+      <td><a href="https://www.exploit-db.com" target="_blank">exploit-db.com ↗</a></td>
+    </tr>
+    <tr>
+      <td><strong>WPScan Vulnerability DB</strong></td>
+      <td>WordPress core, plugin, and theme CVEs</td>
+      <td><a href="https://wpscan.com/wordpresses" target="_blank">wpscan.com ↗</a></td>
+    </tr>
+    <tr>
+      <td><strong>Shodan</strong></td>
+      <td>Exposed services, ports, banners for target domain</td>
+      <td><a href="https://www.shodan.io/search?query={{ target_host }}" target="_blank">shodan.io — {{ target_host }} ↗</a></td>
+    </tr>
+    <tr>
+      <td><strong>CVE Mitre</strong></td>
+      <td>CVE database with CWE classification</td>
+      <td><a href="https://cve.mitre.org" target="_blank">cve.mitre.org ↗</a></td>
+    </tr>
+    <tr>
+      <td><strong>SecurityTrails</strong></td>
+      <td>Historical DNS — find real IP behind Cloudflare</td>
+      <td><a href="https://securitytrails.com/domain/{{ target_host }}" target="_blank">securitytrails.com ↗</a></td>
+    </tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════ FOOTER -->
+<div class="footer">
+  WebRecon v1.0 — For authorised security testing only &nbsp;·&nbsp;
+  Always obtain written permission before testing &nbsp;·&nbsp;
+  Lesson 1 Methodology: Wappalyzer &amp; Technology Fingerprinting &nbsp;·&nbsp;
+  Generated {{ gen_time }}
+</div>
+
+</body>
+</html>
